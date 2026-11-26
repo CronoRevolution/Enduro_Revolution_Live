@@ -105,18 +105,9 @@ font-size:0.65rem;color:var(--dim)}
 .hor-sub{display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.68rem;color:var(--dim)}
 .hor-dor{font-family:'Lucida Console','DejaVu Sans Mono','Liberation Mono',Menlo,monospace;font-weight:800}
 .hor-cat{font-size:0.6rem;font-weight:700;padding:0.05rem 0.4rem;border-radius:999px;white-space:nowrap;color:#fff;opacity:0.85}
-.hor-chs{display:flex;gap:0.3rem 0.7rem;flex-wrap:wrap;font-size:0.7rem;color:var(--dim)}
-.hor-chs b{font-family:'Lucida Console','DejaVu Sans Mono','Liberation Mono',Menlo,monospace;color:var(--text)}
-.hor-chs .ok b{color:#16a34a}
 .hor-ir{font-size:1.3rem;color:var(--dim);flex-shrink:0;line-height:1}
 .hor-pista{font-size:0.7rem;color:var(--dim);padding:0 0.1rem 0.3rem}
 .hor-hora small{display:block;font-size:0.55rem;font-weight:600;color:var(--dim);font-family:inherit}
-.hor-puntos{display:flex;gap:0.35rem;padding:0.55rem 0 0.1rem;overflow-x:auto;scrollbar-width:none}
-.hor-puntos::-webkit-scrollbar{display:none}
-.hor-pto{flex-shrink:0;padding:0.3rem 0.8rem;border-radius:999px;border:1px solid var(--border);background:var(--panel);
-  color:var(--dim);font-weight:700;font-size:0.72rem;font-family:inherit;cursor:pointer}
-.hor-pto.on{background:#16a34a;border-color:#16a34a;color:#fff}
-.hor-vta{font-size:0.6rem;font-weight:800;color:var(--dim);border:1px solid var(--border);border-radius:5px;padding:0 0.3rem}
 .hor-pausa{font-size:0.65rem;color:var(--dim);text-align:center;padding:0.3rem 0;border-top:1px dashed var(--border)}
 
 /* ── Back button ── */
@@ -1099,7 +1090,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
       border-radius:8px;padding:9px;font-size:0.76rem;font-family:inherit;cursor:pointer">
       🔍 Supervisión
     </button>
-    <div class="welcome-footer">v5.0 · Enduro Revolution © 2025</div>
+    <div class="welcome-footer">v5.1 · Enduro Revolution © 2025</div>
   </div>
 </div>
 
@@ -4041,48 +4032,21 @@ function renderStaleBanner() {
   }
 }
 
-let gHorVuelta = 1;   // vuelta cuyas horas de CH se muestran en cada piloto
-function elegirVueltaHor(n) { gHorVuelta = n; renderCatList(); }
 function htmlHorarios(schedule, cfg) {
   const escH = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const cats = (cfg.categories || []).map(c => c.name);
   const color = n => { const i = cats.indexOf(n); return i < 0 ? '#6b7280' : COLORES_CAT[i % COLORES_CAT.length]; };
   const todos = schedule.filter(r => !r.dns).sort((a, b) => (a.startSecs - b.startSecs) || (parseInt(a.dorsal) - parseInt(b.dorsal)));
   if (!todos.length) return '<div class="empty"><div class="empty-icon">🕐</div><div class="empty-text">Aún no hay horarios</div></div>';
-  // Horas de CH de cada piloto con la misma cuenta que el programa central
-  // (getExpected): si ya hay hora real en un CH, las siguientes se recalculan.
-  const nC = Math.max(0, parseInt(cfg.numTimeControls) || 0);
-  const timing = gData.timing || {};
-  const prev = {}, vueltas = new Set();
-  if (nC) todos.forEach(r => {
-    try { prev[r.id] = getExpected(r, cfg, timing); } catch (e) { prev[r.id] = {}; }
-    Object.keys(prev[r.id]).forEach(l => vueltas.add(Number(l)));
-  });
-  const vs = [...vueltas].sort((a, b) => a - b);
-  if (vs.length && !vs.includes(gHorVuelta)) gHorVuelta = vs[0];
-  const selector = vs.length > 1 ? `<div class="hor-puntos">` + vs.map(v =>
-    `<button class="hor-pto${v === gHorVuelta ? ' on' : ''}" onclick="elegirVueltaHor(${v})">Vuelta ${v}</button>`).join('') + `</div>` : '';
   const inp = document.getElementById('horBuscarInp');
   const q = (inp && inp.value || '').trim().toLowerCase();
   const pasa = r => !q || String(r.dorsal) === q || (r.fullName || '').toLowerCase().includes(q)
     || (r.club || '').toLowerCase().includes(q) || (r.categoria || '').toLowerCase().includes(q);
   const vis = todos.filter(pasa);
-  let h = selector + `<div class="hor-res"><b>${todos.length}</b> pilotos · salida del primero <b>${todos[0].startStr}</b> · del último <b>${todos[todos.length - 1].startStr}</b>`
+  let h = `<div class="hor-res"><b>${todos.length}</b> pilotos · salida del primero <b>${todos[0].startStr}</b> · del último <b>${todos[todos.length - 1].startStr}</b>`
         + (q ? ` · ${vis.length} con «${escH(q)}»` : '') + `</div>`
-        + `<div class="hor-pista">👆 Toca un piloto para ver todos sus horarios</div>`;
+        + `<div class="hor-pista">👆 Toca un piloto para ver sus horarios de cada control</div>`;
   if (!vis.length) return h + '<div class="empty"><div class="empty-text">Ningún piloto con esa búsqueda</div></div>';
-  const chsDe = r => {
-    if (!nC) return '';
-    const ex = (prev[r.id] || {})[gHorVuelta];
-    if (!ex) return vs.length ? `<div class="hor-chs">sin control horario en la vuelta ${gHorVuelta}</div>` : '';
-    let t = '';
-    for (let c = 1; c <= nC; c++) {
-      const x = ex[c]; if (!x) continue;
-      t += x.entered ? `<span class="ok">CH${c} <b>✓ ${escH(String(x.actualStr).slice(0, 5))}</b></span>`
-                     : `<span>CH${c} <b>${fmtHHMM(x.expected)}</b></span>`;
-    }
-    return `<div class="hor-chs">${t}</div>`;
-  };
   const cad = (parseInt(cfg.cadence) || 1) * 60;
   let ant = null, grupo = [];
   const volcar = () => {
@@ -4093,7 +4057,6 @@ function htmlHorarios(schedule, cfg) {
            <div class="hor-nom">${esSeguido(r.fullName) ? '★ ' : ''}${escH(r.fullName)}</div>
            <div class="hor-sub"><span class="hor-dor" style="color:${color(r.categoria)}">#${escH(r.dorsal)}</span>
              <span class="hor-cat" style="background:${color(r.categoria)}">${escH(r.categoria)}</span></div>
-           ${chsDe(r)}
          </div>
          <span class="hor-ir" aria-hidden="true">›</span>
        </div>`).join('') + `</div></div>`;
