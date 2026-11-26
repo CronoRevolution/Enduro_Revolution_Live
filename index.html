@@ -83,6 +83,33 @@ font-size:0.65rem;color:var(--dim)}
 .tab-btn.active-scratch{background:var(--purple);color:#fff}
 .tab-btn.active-tv{background:#0891b2;color:#fff}
 .tab-btn.inactive{background:var(--panel);color:var(--dim)}
+.tab-btn.active-hor{background:#16a34a;color:#fff}
+
+/* ── Horarios de salida (pestaña; por defecto antes de empezar) ── */
+.cat-list.horarios{display:block;padding:0 0.75rem 1rem}
+.hor-res{font-size:0.7rem;color:var(--dim);padding:0.7rem 0.1rem 0.4rem}
+.hor-res b{color:var(--text)}
+.hor-buscar{display:none;padding:0.6rem 0.75rem 0}
+.hor-buscar input{width:100%;box-sizing:border-box;padding:0.55rem 0.75rem;border-radius:10px;
+  border:1px solid var(--border);background:var(--panel);color:var(--text);font-family:inherit;font-size:0.85rem}
+.hor-min{display:flex;gap:0.6rem;align-items:flex-start;padding:0.45rem 0;border-top:1px solid var(--border)}
+.hor-hora{font-family:'Lucida Console','DejaVu Sans Mono','Liberation Mono',Menlo,monospace;font-weight:900;
+  font-size:0.95rem;min-width:3.2rem;padding-top:0.2rem;color:var(--text)}
+.hor-pils{flex:1;display:flex;flex-direction:column;gap:0.3rem;min-width:0}
+.hor-pil{display:flex;align-items:center;gap:0.5rem;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;padding:0.4rem 0.6rem;cursor:pointer;min-width:0}
+.hor-pil.seg{border-color:#f5b301;box-shadow:inset 3px 0 0 #f5b301}
+.hor-dor{font-family:'Lucida Console','DejaVu Sans Mono','Liberation Mono',Menlo,monospace;font-weight:900;
+  font-size:0.85rem;min-width:2.2rem;text-align:right}
+.hor-nom{flex:1;font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.hor-cat{font-size:0.62rem;font-weight:700;padding:0.1rem 0.45rem;border-radius:999px;white-space:nowrap;color:#fff}
+.hor-puntos{display:flex;gap:0.35rem;padding:0.55rem 0 0.1rem;overflow-x:auto;scrollbar-width:none}
+.hor-puntos::-webkit-scrollbar{display:none}
+.hor-pto{flex-shrink:0;padding:0.3rem 0.8rem;border-radius:999px;border:1px solid var(--border);background:var(--panel);
+  color:var(--dim);font-weight:700;font-size:0.72rem;font-family:inherit;cursor:pointer}
+.hor-pto.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.hor-vta{font-size:0.6rem;font-weight:800;color:var(--dim);border:1px solid var(--border);border-radius:5px;padding:0 0.3rem}
+.hor-pausa{font-size:0.65rem;color:var(--dim);text-align:center;padding:0.3rem 0;border-top:1px dashed var(--border)}
 
 /* ── Back button ── */
 .back-btn{background:none;border:none;color:var(--cyan);font-size:0.85rem;font-weight:700;
@@ -1064,7 +1091,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
       border-radius:8px;padding:9px;font-size:0.76rem;font-family:inherit;cursor:pointer">
       🔍 Supervisión
     </button>
-    <div class="welcome-footer">v4.8 · Enduro Revolution © 2025</div>
+    <div class="welcome-footer">v4.9 · Enduro Revolution © 2025</div>
   </div>
 </div>
 
@@ -1072,6 +1099,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
 <div class="view" id="vCats">
   <div id="liveBannerSlot"></div>
   <div id="tabBar" class="tab-bar" style="display:none"></div>
+  <div class="hor-buscar" id="horBuscar"><input id="horBuscarInp" type="search" placeholder="Buscar piloto, dorsal o club…" oninput="renderCatList()"/></div>
   <div class="cat-list" id="catList">
     <div class="loading"><div class="spinner"></div> Cargando…</div>
   </div>
@@ -3909,18 +3937,42 @@ function renderTabBar() {
   const scratchCats = (cfg.categories||[]).filter(c => c.inScratch).map(c => c.name);
   const tvGroups = [...new Set(riders.map(r => r.transversal||'').filter(v => v))].sort();
   const bar = document.getElementById('tabBar');
-  if (!scratchCats.length && !tvGroups.length) { bar.style.display = 'none'; return; }
+  const hayHorarios = riders.some(r => !r.dns);
+  if (!scratchCats.length && !tvGroups.length && !hayHorarios) { bar.style.display = 'none'; return; }
   bar.style.display = 'flex';
-  let html = `<button class="tab-btn ${gCatSel === '__cats__' || !gCatSel ? 'active-cats' : 'inactive'}" onclick="switchTab('__cats__')">Por categorías</button>`;
+  const t = tabActual();
+  // Antes de empezar, los horarios van primero (es lo que se busca)
+  const bHor = hayHorarios ? `<button class="tab-btn ${t === '__horarios__' ? 'active-hor' : 'inactive'}" onclick="switchTab('__horarios__')">🕐 Horarios de salida</button>` : '';
+  let html = (carreraSinEmpezar() ? bHor : '') +
+    `<button class="tab-btn ${t === '__cats__' ? 'active-cats' : 'inactive'}" onclick="switchTab('__cats__')">Por categorías</button>`;
   if (scratchCats.length) html += `<button class="tab-btn ${gCatSel === '__scratch__' ? 'active-scratch' : 'inactive'}" onclick="switchTab('__scratch__')">✨ Scratch</button>`;
   tvGroups.forEach(label => {
     const active = gCatSel === '__tv__' + label;
     html += `<button class="tab-btn ${active ? 'active-tv' : 'inactive'}" onclick="switchTab('__tv__${label}')">🏅 ${label}</button>`;
   });
+  if (!carreraSinEmpezar()) html += bHor;
   bar.innerHTML = html;
 }
 
+// ── Pestaña por defecto ─────────────────────────────────────────────────────
+// Con la carrera sin empezar (ni «started» ni «finished») lo útil son los
+// horarios de salida, no las tarjetas de categoría vacías. En cuanto empieza,
+// por defecto vuelven las categorías. Si el usuario elige una pestaña, manda.
+let gTabElegida = false;
+function carreraSinEmpezar() {
+  if (!gData || gViewingArchive) return false;
+  const st = gData.raceState;
+  return st !== 'started' && st !== 'finished';
+}
+function tabActual() {
+  const especial = s => s === '__cats__' || s === '__scratch__' || s === '__horarios__' || (s && s.startsWith('__tv__'));
+  if (gTabElegida && especial(gCatSel)) return gCatSel;
+  if (especial(gCatSel) && gCatSel !== '__cats__' && gCatSel !== '__horarios__') return gCatSel;
+  return carreraSinEmpezar() ? '__horarios__' : '__cats__';
+}
+
 function switchTab(sel) {
+  gTabElegida = true;
   gCatSel = sel;
   renderTabBar();
   renderCatList();
@@ -3968,6 +4020,77 @@ function renderStaleBanner() {
   }
 }
 
+let gHorPunto = 0;   // 0 = salida; n = CH n
+function elegirPuntoHor(n) { gHorPunto = n; renderCatList(); }
+function htmlHorarios(schedule, cfg) {
+  const escH = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cats = (cfg.categories || []).map(c => c.name);
+  const color = n => { const i = cats.indexOf(n); return i < 0 ? '#6b7280' : COLORES_CAT[i % COLORES_CAT.length]; };
+  const salen = schedule.filter(r => !r.dns);
+  if (!salen.length) return '<div class="empty"><div class="empty-icon">🕐</div><div class="empty-text">Aún no hay horarios</div></div>';
+  // Puntos: salida y cada CH. En un CH salen todos los pasos previstos (una
+  // fila por vuelta con CH), con la misma cuenta que el programa central:
+  // getExpected, que encadena desde la hora real del CH anterior si ya la hay.
+  const nC = Math.max(0, parseInt(cfg.numTimeControls) || 0);
+  if (gHorPunto > nC) gHorPunto = 0;
+  const timing = gData.timing || {};
+  let todos;
+  if (!gHorPunto) {
+    todos = salen.map(r => ({ ...r, _t: r.startSecs, _hora: r.startStr, _vta: 0 }));
+  } else {
+    todos = [];
+    salen.forEach(r => {
+      if (r.dnf || r.dsq) return;
+      let ex = {};
+      try { ex = getExpected(r, cfg, timing); } catch (e) {}
+      const laps = Object.keys(ex).map(Number).sort((a, b) => a - b);
+      laps.forEach(l => { const c = ex[l] && ex[l][gHorPunto]; if (c) todos.push({ ...r, _t: c.expected, _hora: fmtHHMM(c.expected), _vta: l, _hecho: c.entered ? c.actualStr : '' }); });
+    });
+  }
+  todos.sort((a, b) => (a._t - b._t) || (parseInt(a.dorsal) - parseInt(b.dorsal)));
+  const variasV = new Set(todos.map(r => r._vta)).size > 1;
+  let puntos = '';
+  if (nC) {
+    puntos = `<div class="hor-puntos">` + [0].concat(Array.from({ length: nC }, (_, i) => i + 1)).map(n =>
+      `<button class="hor-pto${n === gHorPunto ? ' on' : ''}" onclick="elegirPuntoHor(${n})">${n ? 'CH' + n : 'Salida'}</button>`).join('') + `</div>`;
+  }
+  if (!todos.length) return puntos + '<div class="empty"><div class="empty-text">Nadie pasa por este CH</div></div>';
+  const inp = document.getElementById('horBuscarInp');
+  const q = (inp && inp.value || '').trim().toLowerCase();
+  const pasa = r => !q || String(r.dorsal) === q || (r.fullName || '').toLowerCase().includes(q)
+    || (r.club || '').toLowerCase().includes(q) || (r.categoria || '').toLowerCase().includes(q);
+  const vis = todos.filter(pasa);
+  let h = puntos + `<div class="hor-res">` + (gHorPunto
+          ? `CH${gHorPunto}: <b>${todos.length}</b> pasos previstos · primero <b>${todos[0]._hora}</b> · último <b>${todos[todos.length - 1]._hora}</b>`
+          : `<b>${todos.length}</b> pilotos · primero <b>${todos[0]._hora}</b> · último <b>${todos[todos.length - 1]._hora}</b>`)
+        + (q ? ` · ${vis.length} con «${escH(q)}»` : '') + `</div>`;
+  if (!vis.length) return h + '<div class="empty"><div class="empty-text">Ningún piloto con esa búsqueda</div></div>';
+  // Agrupar por minuto; sin búsqueda, se marcan los huecos de más de una cadencia (pausas)
+  const cad = (parseInt(cfg.cadence) || 1) * 60;
+  let prev = null, grupo = [];
+  const volcar = () => {
+    if (!grupo.length) return;
+    h += `<div class="hor-min"><div class="hor-hora">${grupo[0]._hora}</div><div class="hor-pils">` + grupo.map(r =>
+      `<div class="hor-pil${esSeguido(r.fullName) ? ' seg' : ''}" onclick="irAPiloto('${r.id}')">
+         <span class="hor-dor" style="color:${color(r.categoria)}">${escH(r.dorsal)}</span>
+         <span class="hor-nom">${esSeguido(r.fullName) ? '★ ' : ''}${escH(r.fullName)}</span>
+         ${variasV && r._vta ? `<span class="hor-vta">V${r._vta}</span>` : ''}${r._hecho ? `<span class="hor-vta" title="Hora real">✓ ${escH(r._hecho.slice(0, 5))}</span>` : ''}
+         <span class="hor-cat" style="background:${color(r.categoria)}">${escH(r.categoria)}</span>
+       </div>`).join('') + `</div></div>`;
+    grupo = [];
+  };
+  vis.forEach(r => {
+    if (prev && Math.floor(r._t / 60) !== Math.floor(prev._t / 60)) {
+      volcar();
+      const hueco = Math.round((r._t - prev._t) / 60) - Math.round(cad / 60);
+      if (!q && !gHorPunto && hueco > 0) h += `<div class="hor-pausa">⏸ ${hueco} min sin salidas</div>`;
+    }
+    grupo.push(r); prev = r;
+  });
+  volcar();
+  return h;
+}
+
 function renderCatList() {
   if (!gData) return;
   const cfg = gData.config || {};
@@ -3977,7 +4100,12 @@ function renderCatList() {
   const schedule = computeSchedule(allRiders, cfg);
   const results = buildResults(schedule, cfg, timing, stageData);
 
-  const sel = gCatSel || '__cats__';
+  const sel = tabActual();
+  const list = document.getElementById('catList');
+  const caja = document.getElementById('horBuscar');
+  if (caja) caja.style.display = sel === '__horarios__' ? 'block' : 'none';
+  list.classList.toggle('horarios', sel === '__horarios__');
+  if (sel === '__horarios__') { list.classList.remove('single'); list.innerHTML = htmlHorarios(schedule, cfg); return; }
   let catsToShow;
   if (sel === '__scratch__') {
     const scratchCats = (cfg.categories||[]).filter(c => c.inScratch).map(c => c.name);
@@ -3993,7 +4121,6 @@ function renderCatList() {
     })).filter(c => c.riders.length > 0);
   }
 
-  const list = document.getElementById('catList');
   if (!catsToShow.length) {
     list.innerHTML = '<div class="empty"><div class="empty-icon">🏁</div><div class="empty-text">Sin datos aún</div></div>';
     return;
