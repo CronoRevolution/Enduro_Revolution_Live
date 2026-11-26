@@ -1467,10 +1467,15 @@ function fmtPen(s) {
    ---------------------------------------------------------------------------
    ÚNICA fuente de verdad para horarios, penalizaciones y reglas de puntuación.
 
-   Este bloque se inserta TAL CUAL en los tres programas:
+   Este bloque se inserta TAL CUAL en los cuatro programas:
        · enduro-revolution.html      (app central)
        · clasificacion-detallada.html (segunda pantalla)
        · index.html                   (clasificación para el público)
+       · web/ch/index.html            (app de los comisarios, desde la v3.3)
+
+   SIN «?.» NI «??» (25/11/2026): la app de los CH tiene que funcionar en
+   móviles con Chrome 72, que no los entiende, y un solo error de sintaxis
+   tumba el script entero. Escribir «a&&a.b» y «x!=null?x:y».
 
    Durante mucho tiempo cada uno tuvo su propia copia y las diferencias entre
    ellas provocaron errores reales en carrera: horas distintas según la
@@ -1523,15 +1528,15 @@ const getNumLaps=(rider,cfg)=>{
   // Excepción por piloto: permite que un grupo concreto haga más o menos
   // vueltas que su categoría SIN tocar categorías ni horarios de salida
   // (el orden de salida no depende del número de vueltas).
-  const propio=parseInt(rider?.numLaps||"");
+  const propio=parseInt((rider&&rider.numLaps)||"");
   if(propio>0)return propio;
   const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
-  return parseInt(cat?.numLaps||"")||parseInt(cfg.numLaps)||1;
+  return parseInt((cat&&cat.numLaps)||"")||parseInt(cfg.numLaps)||1;
 };
 
 const getCHLaps=(rider,cfg)=>{
   const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
-  const v=parseInt(cat?.chLaps||"");
+  const v=parseInt((cat&&cat.chLaps)||"");
   const nL=getNumLaps(rider,cfg);
   return (v>0)?Math.min(v,nL):nL;
 };
@@ -1541,23 +1546,23 @@ const lapHasCH=(rider,cfg,lap)=>lap<=getCHLaps(rider,cfg);
 const getCHTime=(rider,cfg,lap,ctrl)=>{
   const k=`${lap}-${ctrl}`;
   const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
-  const cv=cat?.chtimes?.[k];if(cv&&!isNaN(parseFloat(cv)))return parseFloat(cv);
-  const gv=cfg.defaultCHTimes?.[k];if(gv&&!isNaN(parseFloat(gv)))return parseFloat(gv);
+  const cv=cat&&cat.chtimes?cat.chtimes[k]:undefined;if(cv&&!isNaN(parseFloat(cv)))return parseFloat(cv);
+  const gv=cfg.defaultCHTimes?cfg.defaultCHTimes[k]:undefined;if(gv&&!isNaN(parseFloat(gv)))return parseFloat(gv);
   return 30;
 };
 
 const stageScores=(cfg,s,l,cat)=>{
   // Per-category override first, then global, then default true
-  if(cat?.stageScoring){
+  if(cat&&cat.stageScoring){
     const v=cat.stageScoring[`s${s}-l${l}`];
     if(v!==undefined)return!!v;
   }
-  const v=cfg.stageScoring?.[`s${s}-l${l}`];
+  const v=cfg.stageScoring?cfg.stageScoring[`s${s}-l${l}`]:undefined;
   return v===undefined?true:!!v;
 };
 
 const getActualStart=(rider,timing)=>{
-  const v=timing?.[rider.id]?.actualStart;
+  const v=timing&&timing[rider.id]?timing[rider.id].actualStart:undefined;
   return v?parseT(v):null;
 };
 
@@ -1580,7 +1585,7 @@ const computeSchedule=(riders,cfg)=>{
     const cat=cats.find(c=>c.name===name);
     const members=[...(groups[name]||[])];
     members.sort((a,b)=>parseInt(a.dorsal,10)-parseInt(b.dorsal,10));
-    if(cat?.reverseTop10){
+    if(cat&&cat.reverseTop10){
       const top=members.filter(r=>parseInt(r.dorsal,10)<=10);
       const rest=members.filter(r=>parseInt(r.dorsal,10)>10);
       top.reverse();
@@ -1589,21 +1594,39 @@ const computeSchedule=(riders,cfg)=>{
   });
   unknown.sort((a,b)=>parseInt(a.dorsal,10)-parseInt(b.dorsal,10));
   ordered.push(...unknown);
-  const base=parseT(cfg.startTime)??(10*3600+15*60);
+  const _st=parseT(cfg.startTime);const base=_st!=null?_st:(10*3600+15*60);
   const cad=(parseInt(cfg.cadence)||1)*60;
   const grp=Math.max(1,parseInt(cfg.groupSize)||1);
   // Asignar horas de salida en cola continua: el cambio de categoría NO
   // introduce un salto. Si la cadencia es 1 min y el grupo 2, salen 2 pilotos
   // por minuto sin interrupción aunque cambie la categoría a mitad del minuto.
   // El orden de las categorías se mantiene (lo decide `ordered` arriba).
+  // PAUSA ENTRE CATEGORÍAS (v3.50): cat.pausaTras = minutos de hueco entre el
+  // último piloto de esa categoría y el primero de la siguiente. Con pausa, la
+  // nueva categoría empieza franja propia (no comparte minuto con la anterior):
+  // último Senior 10:20, pausa 1 → primer Junior 10:22 (cadencia 1). Si entre
+  // dos categorías con pilotos hay alguna vacía, se suman sus pausas.
+  const posCat={};catOrd.forEach((n,i)=>{if(posCat[n]==null)posCat[n]=i;});
+  const pausaEntre=(a,b)=>{
+    const i=posCat[a],j=posCat[b];
+    if(i==null)return 0;
+    const fin=j==null?catOrd.length:j;
+    let m=0;
+    for(let k=i;k<fin;k++){const c=cats[k];const v=c?parseFloat(c.pausaTras):0;if(v>0)m+=v;}
+    return m;
+  };
   const result=[];
-  let cursor=base;
+  let cursor=base,enFranja=0;
   for(let idx=0;idx<ordered.length;idx++){
     const rider=ordered[idx];
     if(idx>0){
-      // Avanza una franja de cadencia cada `grp` pilotos consecutivos
-      if(Math.floor(idx/grp)>Math.floor((idx-1)/grp)) cursor+=cad;
+      const prev=ordered[idx-1];
+      const pausa=prev.categoria!==rider.categoria?pausaEntre(prev.categoria,rider.categoria):0;
+      if(pausa>0){cursor+=cad+Math.round(pausa*60);enFranja=0;}
+      // Sin pausa: avanza una franja de cadencia cada `grp` pilotos consecutivos
+      else if(enFranja>=grp){cursor+=cad;enFranja=0;}
     }
+    enFranja++;
     // Hora CONGELADA: con la carrera ya arrancada, la salida de un piloto no
     // debe moverse aunque se reorganicen categorías. Si tiene _startFixed, ese
     // valor manda y el cálculo automático se ignora para él.
@@ -1628,7 +1651,7 @@ const getExpected=(rider,cfg,timing)=>{
   const sinPenalAdelanto=!!cfg.ultimoCHSinAdelanto;
   const res={};
   // Si hay hora real de salida, las horas previstas se recalculan desde ella
-  const base=getActualStart(rider,timing)??rider.startSecs;
+  const _as=getActualStart(rider,timing);const base=_as!=null?_as:rider.startSecs;
   let cur=base;
   for(let lap=1;lap<=nL;lap++){
     if(!lapHasCH(rider,cfg,lap))continue; // vuelta sin control horario: no entra en previstos
@@ -1636,8 +1659,8 @@ const getExpected=(rider,cfg,timing)=>{
     for(let ctrl=1;ctrl<=nC;ctrl++){
       const secTime=getCHTime(rider,cfg,lap,ctrl)*60;
       const exp=cur+secTime;
-      const stored=timing?.[rider.id]?.[`${lap}-${ctrl}`];
-      const actualSecs=stored?.actual?parseT(stored.actual):null;
+      const stored=timing&&timing[rider.id]?timing[rider.id][`${lap}-${ctrl}`]:undefined;
+      const actualSecs=stored&&stored.actual?parseT(stored.actual):null;
       // PENALIZACIÓN AL MINUTO (regla de enduro): entrar en cualquier segundo
       // del minuto previsto NO penaliza. Si el CH es a las 10:22, entrar a las
       // 10:22:00 o a las 10:22:59 es igual de puntual. Por eso comparamos
@@ -1651,7 +1674,7 @@ const getExpected=(rider,cfg,timing)=>{
       // excepción individual.
       const esUltimoCH=(lap===ultLapCH&&ctrl===nC);
       const penal=(esUltimoCH&&sinPenalAdelanto)?Math.max(0,diff):Math.abs(diff);
-      res[lap][ctrl]={expected:exp,actualSecs,actualStr:stored?.actual||"",
+      res[lap][ctrl]={expected:exp,actualSecs,actualStr:(stored&&stored.actual)||"",
         penalty:penal,diff,entered:actualSecs!=null,ultimoCH:esUltimoCH};
       // El encadenado de la siguiente previsión también va AL MINUTO: el
       // reglamento cuenta el CH como el minuto en que se pasa, así que los
@@ -1669,8 +1692,8 @@ const checkAutoDsq=(rider,cfg,timing)=>{
     if(!lapHasCH(rider,cfg,lap))continue; // sin CH: no se evalúa descalificación por horario
     for(let ctrl=1;ctrl<=nC;ctrl++){
       cur+=getCHTime(rider,cfg,lap,ctrl)*60;
-      const stored=timing?.[rider.id]?.[`${lap}-${ctrl}`];
-      const actualSecs=stored?.actual?parseT(stored.actual):null;
+      const stored=timing&&timing[rider.id]?timing[rider.id][`${lap}-${ctrl}`]:undefined;
+      const actualSecs=stored&&stored.actual?parseT(stored.actual):null;
       if(actualSecs!=null){
         const diff=actualSecs-cur;
         if(diff>30*60){
