@@ -1621,8 +1621,11 @@ const computeSchedule=(riders,cfg)=>{
     const rider=ordered[idx];
     if(idx>0){
       const prev=ordered[idx-1];
-      const pausa=prev.categoria!==rider.categoria?pausaEntre(prev.categoria,rider.categoria):0;
-      if(pausa>0){cursor+=cad+Math.round(pausa*60);enFranja=0;}
+      const cambio=prev.categoria!==rider.categoria;
+      const pausa=cambio?pausaEntre(prev.categoria,rider.categoria):0;
+      // cfg.catMinutoNuevo (v3.50): al cambiar de categoría se empieza franja
+      // nueva aunque la anterior no esté llena (el 7º de un grupo de 2 sale solo).
+      if(pausa>0||(cambio&&cfg.catMinutoNuevo)){cursor+=cad+Math.round(pausa*60);enFranja=0;}
       // Sin pausa: avanza una franja de cadencia cada `grp` pilotos consecutivos
       else if(enFranja>=grp){cursor+=cad;enFranja=0;}
     }
