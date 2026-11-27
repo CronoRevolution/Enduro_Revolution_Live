@@ -565,6 +565,10 @@ body.light .welcome-card.current.terminada{
 body.light .ch-ok{color:#15803d}
 .ch-celda.pendiente{opacity:.55;border-style:dashed}
 .ch-celda.pendiente .detail-cell-val{color:var(--dim)}
+/* Carrera sin empezar: todas las horas son previstas y son lo que se viene a
+   mirar, así que se ven normales (solo se atenúan las pendientes en carrera). */
+.ch-celda.pendiente.antes-salida{opacity:1;border-style:solid}
+.ch-celda.pendiente.antes-salida .detail-cell-val{color:var(--text)}
 .ch-celda.pasado{border-color:rgba(74,222,128,.32)}
 .ch-celda.pasado.con-pen{border-color:rgba(251,146,60,.45)}
 body.light .ch-celda.pasado{border-color:#a7d8b4}
@@ -1090,7 +1094,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
       border-radius:8px;padding:9px;font-size:0.76rem;font-family:inherit;cursor:pointer">
       🔍 Supervisión
     </button>
-    <div class="welcome-footer">v5.1 · Enduro Revolution © 2025</div>
+    <div class="welcome-footer">v5.2 · Enduro Revolution © 2025</div>
   </div>
 </div>
 
@@ -4459,7 +4463,7 @@ function renderDetail() {
         const previsto = pen > 0 && actual && exp
           ? '<div class="ch-previsto">prevista ' + fmtHHMM(exp) + '</div>' : '';
         const pasado = !!actual;
-        chHtml += `<div class="detail-cell ch-celda${pen > 0 ? ' con-pen' : ''}${pasado ? ' pasado' : ' pendiente'}">
+        chHtml += `<div class="detail-cell ch-celda${pen > 0 ? ' con-pen' : ''}${pasado ? ' pasado' : ' pendiente'}${!pasado && carreraSinEmpezar() ? ' antes-salida' : ''}">
           <div class="detail-cell-label">
             <span>CH${ctrl} · V${l}</span>
             ${pasado ? '<span class="ch-ok" title="Ya ha pasado por este control">✓</span>' : ''}
