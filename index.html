@@ -1093,7 +1093,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
       border-radius:8px;padding:9px;font-size:0.76rem;font-family:inherit;cursor:pointer">
       🔍 Supervisión
     </button>
-    <div class="welcome-footer">v5.3 · Enduro Revolution © 2025</div>
+    <div class="welcome-footer">v5.4 · Enduro Revolution © 2025</div>
   </div>
 </div>
 
@@ -1101,7 +1101,7 @@ body.light .sg-fila.on .sg-estrella{color:#e0a800}
 <div class="view" id="vCats">
   <div id="liveBannerSlot"></div>
   <div id="tabBar" class="tab-bar" style="display:none"></div>
-  <div class="hor-buscar" id="horBuscar"><input id="horBuscarInp" type="search" placeholder="Buscar piloto, dorsal o club…" oninput="renderCatList()"/></div>
+  <div class="hor-buscar" id="horBuscar" style="display:block"><input id="horBuscarInp" type="search" placeholder="🔍 Buscar piloto, dorsal o club…" oninput="renderCatList()"/></div>
   <div class="cat-list" id="catList">
     <div class="loading"><div class="spinner"></div> Cargando…</div>
   </div>
@@ -3584,6 +3584,9 @@ function irAPiloto(id) {
   const r = (gData.riders || []).find(x => x.id === id);
   if (!r) return;
   window._clasifCat = r.categoria;
+  // Al volver de la ficha hay que regresar a la MISMA pestaña (horarios,
+  // búsqueda…), no a la que se deduzca de la categoría del piloto.
+  if (gView === 'cats') gCatSelPrevio = gCatSel;
   gCatSel = r.categoria;
   showDetail(id);
 }
@@ -3988,6 +3991,7 @@ function tabActual() {
 
 function switchTab(sel) {
   gTabElegida = true;
+  { const i = document.getElementById('horBuscarInp'); if (i) i.value = ''; }   // cada pestaña empieza sin búsqueda
   gCatSel = sel;
   renderTabBar();
   renderCatList();
@@ -4077,6 +4081,30 @@ function htmlHorarios(schedule, cfg) {
   return h;
 }
 
+function htmlBusqueda(schedule, cfg, qRaw) {
+  const escH = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cats = (cfg.categories || []).map(c => c.name);
+  const color = n => { const i = cats.indexOf(n); return i < 0 ? '#6b7280' : COLORES_CAT[i % COLORES_CAT.length]; };
+  const q = qRaw.toLowerCase();
+  const sinTilde = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const qn = sinTilde(q);
+  const res = schedule.filter(r => String(r.dorsal) === q || sinTilde(r.fullName).includes(qn) || sinTilde(r.club).includes(qn))
+    .sort((a, b) => (String(a.dorsal) === q ? -1 : 0) - (String(b.dorsal) === q ? -1 : 0) || (parseInt(a.dorsal) - parseInt(b.dorsal)));
+  let h = `<div class="hor-res"><b>${res.length}</b> piloto${res.length === 1 ? '' : 's'} con «${escH(qRaw)}»</div>`;
+  if (!res.length) return h + '<div class="empty"><div class="empty-text">Ningún piloto con esa búsqueda</div></div>';
+  h += `<div class="hor-pils">` + res.slice(0, 60).map(r =>
+    `<div class="hor-pil${esSeguido(r.fullName) ? ' seg' : ''}" onclick="irAPiloto('${r.id}')">
+       <div class="hor-cuerpo">
+         <div class="hor-nom">${esSeguido(r.fullName) ? '★ ' : ''}${escH(r.fullName)}</div>
+         <div class="hor-sub"><span class="hor-dor" style="color:${color(r.categoria)}">#${escH(r.dorsal)}</span>
+           <span class="hor-cat" style="background:${color(r.categoria)}">${escH(r.categoria)}</span>
+           ${r.club ? `<span>${escH(r.club)}</span>` : ''}${r.dns ? '<span>· no sale</span>' : ''}</div>
+       </div>
+       <span class="hor-ir" aria-hidden="true">›</span>
+     </div>`).join('') + `</div>`;
+  return h;
+}
+
 function renderCatList() {
   if (!gData) return;
   const cfg = gData.config || {};
@@ -4089,9 +4117,15 @@ function renderCatList() {
   const sel = tabActual();
   const list = document.getElementById('catList');
   const caja = document.getElementById('horBuscar');
-  if (caja) caja.style.display = sel === '__horarios__' ? 'block' : 'none';
-  list.classList.toggle('horarios', sel === '__horarios__');
+  // Buscador (v5.4): siempre visible. En «Horarios» filtra el horario; en el
+  // resto de pestañas enseña los pilotos que coinciden, para ir a su ficha sin
+  // saber su categoría.
+  if (caja) caja.style.display = 'block';
+  const qInp = document.getElementById('horBuscarInp');
+  const qBus = (qInp && qInp.value || '').trim();
+  list.classList.toggle('horarios', sel === '__horarios__' || !!qBus);
   if (sel === '__horarios__') { list.classList.remove('single'); list.innerHTML = htmlHorarios(schedule, cfg); return; }
+  if (qBus) { list.classList.remove('single'); list.innerHTML = htmlBusqueda(schedule, cfg, qBus); return; }
   let catsToShow;
   if (sel === '__scratch__') {
     const scratchCats = (cfg.categories||[]).filter(c => c.inScratch).map(c => c.name);
@@ -4532,7 +4566,9 @@ function showView(id) {
   updateNavButtons();
 }
 
+let gCatSelPrevio;   // pestaña desde la que se abrió una ficha con irAPiloto
 function showCats(pushState = true) {
+  if (gCatSelPrevio !== undefined) { gCatSel = gCatSelPrevio; gCatSelPrevio = undefined; }
   gView = 'cats';
   renderCatList();
   showView('vCats');
