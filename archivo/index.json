@@ -1,6 +1,18 @@
 {
   "races": [
     {
+      "path": "archivo/2026/2026-11-28-copa-de-espana-tt-clasico-branuelas-2026.json",
+      "name": "COPA DE ESPAÑA TT CLASICO - BRAÑUELAS 2026",
+      "date": "2026-11-28",
+      "year": "2026",
+      "organizer": "FMCL",
+      "campeonatos": [
+        "COPA DE ESPAÑA TT CLASICO"
+      ],
+      "riders": 41,
+      "archivedAt": "2026-11-28T15:10:24.104Z"
+    },
+    {
       "path": "archivo/2026/2026-11-14-enduro-sprint-sotopalacios-2026.json",
       "name": "Enduro Sprint Sotopalacios 2026",
       "date": "2026-11-14",
