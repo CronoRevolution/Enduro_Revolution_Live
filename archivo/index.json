@@ -1,6 +1,19 @@
 {
   "races": [
     {
+      "path": "archivo/2026/2026-11-29-enduro-branuelas-ii.json",
+      "name": "Enduro Brañuelas II",
+      "date": "2026-11-29",
+      "year": "2026",
+      "organizer": "FMCL",
+      "campeonatos": [
+        "Campeonato de Enduro de Castilla y León",
+        "Campeonato de Enduro de Inter-federaciones"
+      ],
+      "riders": 70,
+      "archivedAt": "2026-12-01T17:50:52.180Z"
+    },
+    {
       "path": "archivo/2026/2026-11-28-copa-de-espana-tt-clasico-branuelas-2026.json",
       "name": "COPA DE ESPAÑA TT CLASICO - BRAÑUELAS 2026",
       "date": "2026-11-28",
